@@ -1,0 +1,48 @@
+# Vanilla: master 56 MB; A 4.5, B 20, D 2, E 1.5, C = rest (27.75 MB)
+# New:     master 71 MB; A 5.5, B 28, D 3, E 2.5, C = rest (31.75 MB)
+#
+# Usage (MemSys_Allocate @0x0051bd54, MemSys_PartitionMaster @0x0051bbc4):
+#   A: only used while its flag (+0x19) is 0, but init sets it to 1 -> normally skipped
+#   B: pkg buffers, each mounted .pkg is loaded whole (not via MemSys_Allocate)
+#   C: main heap, every allocation not routed to A or D
+#   D: allocations with heap tag 6, 0x15 or 0x3e (tag meaning unknown)
+#   E: not used by MemSys_Allocate, user unknown
+
+# Hardcoded master heap size (MemSys_GlobalHeapInit)
+MasterHeapSize:
+    type: patch
+    addr: 0x00704b18                    # .word 0x03800000 (56 MB)
+    data: 00007004                      # .word 0x04700000 (71 MB)
+
+# MemSys_PartitionMaster: A+B+D+E total, C = master - this
+FixedHeapsTotal:
+    type: patch
+    addr: 0x0051bbd0                    # sub r7, r0, #0x1c00000 (28 MB)
+    data: 277640e2                      # sub r7, r0, #0x2700000 (39 MB)
+
+HeapASize:
+    type: patch
+    addr: 0x0051bbd8                    # add r5, r1, #0x480000  (4.5 MB)
+    data: 165781e2                      # add r5, r1, #0x580000  (5.5 MB)
+
+HeapBPkgSize:
+    type: patch
+    addr: 0x0051bc00                    # add r5, r5, #0x1400000 (20 MB)
+    data: 075585e2                      # add r5, r5, #0x1c00000 (28 MB)
+
+HeapDSize:
+    type: patch
+    addr: 0x0051bc38                    # add r5, r5, #0x200000  (2 MB)
+    data: 035685e2                      # add r5, r5, #0x300000  (3 MB)
+
+HeapESize:
+    type: patch
+    addr: 0x0051bc50                    # add r2, r5, #0x180000  (1.5 MB)
+    data: 0a2785e2                      # add r2, r5, #0x280000  (2.5 MB)
+
+# Stop at boot if the master heap allocation fails
+MasterHeapAllocCheckHook:
+    type:   branch
+    link:   true
+    addr:   0x00108ed4                  # bl 0x00108f54
+    func:   MasterHeapAllocCheckAsm
